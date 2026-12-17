@@ -28,6 +28,16 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
+        try {
+            app(\App\Services\StudentLinkService::class)->autoLink($request->user());
+        } catch (\Throwable) {
+        }
+
+        $user = $request->user();
+        if ($user->hasRole('student') && ! $user->hasRole('admin')) {
+            return redirect()->intended(route('my.dashboard', absolute: false));
+        }
+
         return redirect()->intended(route('dashboard', absolute: false));
     }
 

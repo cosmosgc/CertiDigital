@@ -35,10 +35,9 @@
                 <a href="{{ route('students.index') }}" class="p-4 bg-indigo-600 text-white rounded hover:bg-indigo-700">{{ __('Alunos') }}</a>
                 <a href="{{ route('instructors.index') }}" class="p-4 bg-green-600 text-white rounded hover:bg-green-700">{{ __('Instrutores') }}</a>
                 <a href="{{ route('courses.index') }}" class="p-4 bg-yellow-500 text-white rounded hover:bg-yellow-600">{{ __('Cursos') }}</a>
-                <a href="{{ route('certificates.emit') }}" class="p-4 bg-pink-600 text-white rounded hover:bg-pink-700">{{ __('Emitir Certificado') }}</a>
             </div>
 
-            <p class="mt-6 text-sm text-gray-600">{{ __('Use os links acima para gerenciar Alunos, Instrutores, Cursos ou emitir certificados.') }}</p>
+            <p class="mt-6 text-sm text-gray-600">{{ __('Use os links acima para gerenciar Alunos, Instrutores ou Cursos.') }}</p>
             <div class="mt-6 bg-white  p-4 rounded shadow-sm">
                 <div class="flex gap-2 items-center">
                     <input id="certSearch" type="search" placeholder="{{ __('Pesquisar certificados por código, aluno ou curso') }}" class="flex-1 rounded border-gray-300 shadow-sm p-2" />

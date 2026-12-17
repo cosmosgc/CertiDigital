@@ -14,7 +14,7 @@ class CourseController extends Controller
      */
     public function index()
     {
-        $courses = Course::with(['classes.students', 'students', 'certificates'])->paginate(15);
+        $courses = Course::with(['classes.students', 'students', 'certificates'])->withCount('courseExercises')->paginate(15);
 
         return response()->json($courses, Response::HTTP_OK);
     }
@@ -41,7 +41,8 @@ class CourseController extends Controller
      */
     public function show(Course $course)
     {
-        $course->load(['classes.students', 'students', 'certificates']);
+        $course->load(['classes.students', 'students', 'certificates', 'courseExercises.exercise.options']);
+        $course->loadCount('courseExercises');
 
         return response()->json($course, Response::HTTP_OK);
     }

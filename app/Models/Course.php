@@ -42,6 +42,21 @@ class Course extends Model
         return $this->hasMany(Certificate::class);
     }
 
+    public function courseExercises()
+    {
+        return $this->hasMany(CourseExercise::class)->orderBy('track')->orderBy('position')->orderBy('id');
+    }
+
+    public function exercises()
+    {
+        return $this->belongsToMany(
+            ClassExercise::class,
+            'course_exercises',
+            'course_id',
+            'class_exercise_id'
+        )->withPivot(['id', 'track', 'position'])->withTimestamps()->orderByPivot('track')->orderByPivot('position');
+    }
+
     public function contracts()
     {
         return $this->hasMany(InstructorContract::class);

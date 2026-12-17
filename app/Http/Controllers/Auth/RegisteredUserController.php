@@ -45,6 +45,16 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
+        try {
+            \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'student']);
+            app(\App\Services\StudentLinkService::class)->autoLink($user);
+        } catch (\Throwable) {
+        }
+
+        if ($user->hasRole('student') && ! $user->hasRole('admin')) {
+            return redirect(route('my.dashboard', absolute: false));
+        }
+
         return redirect(route('dashboard', absolute: false));
     }
 }

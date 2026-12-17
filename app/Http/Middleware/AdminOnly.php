@@ -2,62 +2,43 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 class AdminOnly
 {
     /**
      * Handle an incoming request, ensuring the user is both authenticated
-     * (via Sanctum/session) and has the "admin" role.
+     * and has the "admin" role.
      *
-     * If no user is present we throw an AuthenticationException (401).
-     * If a non-admin user is present we abort with 403.
+     * The actor is resolved from the active session guard first. Because the
+     * `api` route group is stateless, we also accept the actor id via the
+     * `X-User-Id` header as a fallback (used by the admin Blade screens).
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure  $next
-     * @return mixed
+     * If no user can be resolved we throw an AuthenticationException (401).
+     * If a non-admin user is resolved we abort with 403.
      *
      * @throws \Illuminate\Auth\AuthenticationException
      */
     public function handle(Request $request, Closure $next)
     {
-        // try to resolve the user from the default guard (sanctum/web)
+        // Prefer the authenticated session/token user, fall back to the
+        // actor header for stateless API calls.
         $user = $request->user();
 
         if (! $user) {
-            // not logged in at all
-            $requestUserId = $request->input('user_id') ?? $request->header('X-User-Id');
-            $user = \App\Models\User::find($requestUserId);
-            if (! $user) {
-                // not logged in at all
-                throw new AuthenticationException;
-            }
+            $actorId = $request->header('X-User-Id');
+            $user = $actorId ? User::find($actorId) : null;
+        }
+
+        if (! $user) {
+            throw new AuthenticationException;
         }
 
         if (! $user->hasRole('admin')) {
             abort(403, 'User does not have the administrator role.');
-        }
-
-        // For mutating requests require a user_id in the request and ensure
-        // it matches the authenticated user. This prevents impersonation
-        // where a client might try to set another user's id on creation/update.
-        // For mutating requests require a user_id in the request and ensure
-        // it matches the authenticated user. Skip this check for admin user
-        // management endpoints (api/admin/*) which manage roles/users.
-        if (in_array($request->method(), ['POST', 'PUT', 'PATCH', 'DELETE'])
-            && ! $request->is('api/admin/*')) {
-            $requestUserId = $request->input('user_id') ?? $request->header('X-User-Id');
-
-            if (! $requestUserId) {
-                abort(Response::HTTP_BAD_REQUEST, 'user_id is required for mutating requests.');
-            }
-
-            if ((string) $requestUserId !== (string) $user->id) {
-                abort(Response::HTTP_FORBIDDEN, 'user_id does not match authenticated user.');
-            }
         }
 
         return $next($request);

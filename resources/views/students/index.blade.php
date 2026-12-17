@@ -20,6 +20,7 @@
                         <th class="p-2">{{ __('E-mail') }}</th>
                         <th class="p-2">{{ __('Documento') }}</th>
                         <th class="p-2">{{ __('Nascimento') }}</th>
+                        <th class="p-2">{{ __('Vínculo') }}</th>
                         <th class="p-2">{{ __('Ações') }}</th>
                     </tr>
                 </thead>
@@ -69,14 +70,28 @@ const studentForm = document.getElementById('studentForm');
 const formTitle = document.getElementById('formTitle');
 let studentsDataTable = null;
  
+async function fetchAllPages(url) {
+    const items = [];
+    let nextUrl = url;
+
+    while (nextUrl) {
+        const res = await fetch(nextUrl, {
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' }
+        });
+        const data = await res.json();
+        items.push(...(data.data || []));
+        nextUrl = data.next_page_url;
+    }
+
+    return items;
+}
+
 async function fetchStudents() {
-    // this endpoint is protected by sanctum; we must send the auth cookie
-    const res = await fetch('{{ route("api.students.index") }}', {
-        credentials: 'same-origin',
-        headers: { 'Accept': 'application/json' }
-    });
-    const data = await res.json();
-    renderStudents(data.data || data);
+    // this endpoint is protected by sanctum; we must send the auth cookie.
+    // load every page so the table lists all students, not just the first 15.
+    const list = await fetchAllPages('{{ route("api.students.index") }}?per_page=0');
+    renderStudents(list);
 }
 
 function renderStudents(list) {
@@ -96,6 +111,9 @@ function renderStudents(list) {
             <td class="p-2">${s.email}</td>
             <td class="p-2">${s.document_id || ''}</td>
             <td class="p-2">${formatDate(s.birth_date)}</td>
+            <td class="p-2">${s.user
+                ? `<span class="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800" title="${s.user.email || ''}">${@json(__('Vinculado'))}: ${s.user.name || ('#' + s.user.id)}</span>`
+                : `<span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500">${@json(__('Sem vínculo'))}</span>`}</td>
             <td class="p-2">
                 <a class="px-2 py-1 bg-sky-500 text-white rounded inline-block" href="${showUrl}">{{ __('Ver') }}</a>
                 <button class="editBtn px-2 py-1 bg-yellow-400 rounded" data-id="${s.id}">{{ __('Editar') }}</button>

@@ -14,7 +14,7 @@ class StudentController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Student::with(['courses', 'certificates']);
+        $query = Student::with(['courses', 'certificates', 'user']);
 
         if ($search = $request->query('search')) {
             $search = '%' . $search . '%';
@@ -23,7 +23,19 @@ class StudentController extends Controller
                 ->orWhere('document_id', 'like', $search);
         }
 
-        $students = $query->paginate(15);
+        // Allow callers to request a larger page. `per_page=0` returns the
+        // whole list unpaginated so the UI can render every student.
+        $perPage = $request->query('per_page');
+
+        if ($perPage !== null && is_numeric($perPage) && (int) $perPage === 0) {
+            $students = $query->get();
+
+            return response()->json(['data' => $students], Response::HTTP_OK);
+        }
+
+        $perPage = ($perPage !== null && is_numeric($perPage)) ? (int) $perPage : 15;
+        $perPage = $perPage > 0 ? min($perPage, 500) : 15;
+        $students = $query->paginate($perPage);
 
         return response()->json($students, Response::HTTP_OK);
     }

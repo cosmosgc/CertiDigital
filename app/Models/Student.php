@@ -13,8 +13,24 @@ class Student extends Model
         'full_name',
         'email',
         'document_id',
+        'user_id',
         'birth_date',
     ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function linkRequests()
+    {
+        return $this->hasMany(StudentLinkRequest::class);
+    }
+
+    public function exerciseSubmissions()
+    {
+        return $this->hasMany(ClassExerciseSubmission::class);
+    }
 
     protected $casts = [
         'birth_date' => 'date',

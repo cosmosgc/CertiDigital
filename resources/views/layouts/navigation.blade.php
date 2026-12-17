@@ -17,6 +17,12 @@
                     </x-nav-link>
 
                     @auth
+                        <x-nav-link :href="route('my.dashboard')" :active="request()->routeIs('my.*')">
+                            {{ __('Meus exercícios') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('my.classes.request')" :active="request()->routeIs('my.classes.request')">
+                            {{ __('Pedir matrícula') }}
+                        </x-nav-link>
                         <div class="relative">
                             <button
                                 type="button"
@@ -44,13 +50,21 @@
                                 </div>
 
                                 <div class="grid gap-1 p-2">
-                                    <a href="{{ route('certificates.emit') }}" class="rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
-                                        {{ __('Emitir certificado') }}
-                                    </a>
+                                    @hasanyrole('admin|instructor')
+                                        <a href="{{ route('certificates.emit') }}" class="rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
+                                            {{ __('Emitir certificado') }}
+                                        </a>
+                                    @endhasanyrole
                                     <a href="{{ route('schedule-events.index') }}" class="rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
                                         {{ __('Agenda') }}
                                     </a>
                                     @role('admin')
+                                        <a href="{{ route('exercises.index') }}" class="rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
+                                            {{ __('Exercícios') }}
+                                        </a>
+                                        <a href="{{ route('admin.student-links.index') }}" class="rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
+                                            {{ __('Vínculos aluno↔usuário') }}
+                                        </a>
                                         <a href="{{ route('courses.index') }}" class="rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
                                             {{ __('Cursos') }}
                                         </a>
@@ -66,6 +80,9 @@
                         </div>
 
                         @role('admin')
+                            <x-nav-link :href="route('admin.dashboard')" :active="request()->routeIs('admin.*')">
+                                {{ __('Administração') }}
+                            </x-nav-link>
                             <div class="relative">
                                 <button
                                     type="button"
@@ -93,6 +110,9 @@
                                     </div>
 
                                     <div class="grid gap-1 p-2">
+                                        <a href="{{ route('admin.dashboard') }}" class="rounded-xl bg-slate-900 px-3 py-3 text-sm font-semibold text-white transition hover:bg-slate-700">
+                                            {{ __('Painel admin') }}
+                                        </a>
                                         <a href="{{ route('students.index') }}" class="rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
                                             {{ __('Alunos') }}
                                         </a>
@@ -105,9 +125,18 @@
                                         <a href="{{ route('admin.users.index') }}" class="rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
                                             {{ __('Usuários') }}
                                         </a>
+                                        <a href="{{ route('admin.course-class-requests.index') }}" class="rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
+                                            {{ __('Pedidos de matrícula') }}
+                                        </a>
+                                        <a href="{{ route('ai.chat.index') }}" class="rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
+                                            {{ __('Assistente IA') }}
+                                        </a>
                                     </div>
                                 </div>
                             </div>
+                            <x-nav-link :href="route('ai.chat.index')" :active="request()->routeIs('ai.*')">
+                                {{ __('Assistente IA') }}
+                            </x-nav-link>
                         @endrole
                     @endauth
                 </div>
@@ -220,12 +249,21 @@
             @auth
                 <div class="rounded-2xl bg-gray-50 p-2 dark:bg-gray-900/40">
                     <p class="px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-gray-400">{{ __('Ensino') }}</p>
-                    <x-responsive-nav-link :href="route('certificates.emit')" :active="request()->routeIs('certificates.emit')">
-                        {{ __('Emitir certificado') }}
+                    <x-responsive-nav-link :href="route('my.dashboard')" :active="request()->routeIs('my.*')">
+                        {{ __('Meus exercícios') }}
+                    </x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('my.classes.request')" :active="request()->routeIs('my.classes.request')">
+                        {{ __('Pedir matrícula') }}
                     </x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('schedule-events.index')" :active="request()->routeIs('schedule-events.*')">
                         {{ __('Agenda') }}
                     </x-responsive-nav-link>
+
+                    @hasanyrole('admin|instructor')
+                        <x-responsive-nav-link :href="route('certificates.emit')" :active="request()->routeIs('certificates.emit')">
+                            {{ __('Emitir certificado') }}
+                        </x-responsive-nav-link>
+                    @endhasanyrole
 
                     @role('admin')
                         <x-responsive-nav-link :href="route('courses.index')" :active="request()->routeIs('courses.*')">
@@ -242,6 +280,15 @@
 
                 @role('admin')
                     <div class="rounded-2xl bg-gray-50 p-2 dark:bg-gray-900/40">
+                        <p class="px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-gray-400">{{ __('Administração') }}</p>
+                        <x-responsive-nav-link :href="route('admin.dashboard')" :active="request()->routeIs('admin.dashboard')">
+                            {{ __('Painel admin') }}
+                        </x-responsive-nav-link>
+                        <x-responsive-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
+                            {{ __('Usuários e papéis') }}
+                        </x-responsive-nav-link>
+                    </div>
+                    <div class="rounded-2xl bg-gray-50 p-2 dark:bg-gray-900/40">
                         <p class="px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-gray-400">{{ __('Cadastros e gestão') }}</p>
                         <x-responsive-nav-link :href="route('students.index')" :active="request()->routeIs('students.*')">
                             {{ __('Alunos') }}
@@ -254,6 +301,12 @@
                         </x-responsive-nav-link>
                         <x-responsive-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
                             {{ __('Usuários') }}
+                        </x-responsive-nav-link>
+                        <x-responsive-nav-link :href="route('admin.course-class-requests.index')" :active="request()->routeIs('admin.course-class-requests.*')">
+                            {{ __('Pedidos de matrícula') }}
+                        </x-responsive-nav-link>
+                        <x-responsive-nav-link :href="route('ai.chat.index')" :active="request()->routeIs('ai.*')">
+                            {{ __('Assistente IA') }}
                         </x-responsive-nav-link>
                     </div>
                 @endrole

@@ -25,6 +25,21 @@ class User extends Authenticatable
         'password',
     ];
 
+    public function student()
+    {
+        return $this->hasOne(Student::class);
+    }
+
+    public function linkRequests()
+    {
+        return $this->hasMany(StudentLinkRequest::class);
+    }
+
+    public function courseClassRequests()
+    {
+        return $this->hasMany(CourseClassRequest::class);
+    }
+
     /**
      * The attributes that should be hidden for serialization.
      *

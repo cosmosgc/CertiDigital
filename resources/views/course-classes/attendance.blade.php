@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
+<div class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
     <div class="space-y-6">
         <section class="overflow-hidden rounded-[28px] bg-gradient-to-r from-cyan-700 via-sky-700 to-blue-700 px-6 py-8 text-white shadow-xl">
             <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -12,7 +12,10 @@
                     <p id="attendanceMeta" class="mt-3 max-w-2xl text-sm text-cyan-50/90"></p>
                 </div>
                 <div class="flex flex-wrap gap-3">
-                    <a href="{{ route('course-classes.manage', $courseClass) }}" class="inline-flex items-center rounded-xl bg-white px-4 py-3 text-sm font-semibold text-cyan-800 shadow">{{ __('Gerenciar turma') }}</a>
+                    @if(!request()->boolean('guest'))
+                        <button id="openSessionModalButton" type="button" class="inline-flex items-center rounded-xl bg-white px-4 py-3 text-sm font-semibold text-cyan-800 shadow">{{ __('Editar sessão') }}</button>
+                    @endif
+                    <a href="{{ route('course-classes.manage', $courseClass) }}" class="inline-flex items-center rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur">{{ __('Gerenciar turma') }}</a>
                     <button id="refreshButton" type="button" class="inline-flex items-center rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur">{{ __('Atualizar dados') }}</button>
                 </div>
             </div>
@@ -49,41 +52,96 @@
             </div>
         </section>
 
-        <section class="grid gap-6 lg:grid-cols-[1fr,1fr]">
-            <div class="{{ request()->boolean('guest') ? 'hidden' : '' }} rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-gray-200">
-                <h2 class="text-xl font-semibold text-gray-900">{{ __('Editar sessão') }}</h2>
-                <p class="mt-1 text-sm text-gray-500">{{ __('Atualize nome, data e duração da sessão. O progresso dos alunos será recalculado automaticamente.') }}</p>
+        {{-- Gerenciar presença: full width --}}
+        <section class="rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-gray-200">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                <div>
+                    <h2 class="text-xl font-semibold text-gray-900">{{ __('Gerenciar presença') }}</h2>
+                    <p class="mt-1 text-sm text-gray-500">
+                        {{ request()->boolean('guest') ? __('Visualização somente leitura da presença nesta sessão.') : __('Clique em cada aluno para alternar entre presente e ausente nesta sessão.') }}
+                    </p>
+                </div>
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <input id="rosterSearch" type="text" placeholder="{{ __('Buscar aluno...') }}" class="rounded-xl border-gray-300 shadow-sm text-sm sm:w-56">
+                    <select id="rosterFilter" class="rounded-xl border-gray-300 text-sm">
+                        <option value="all">{{ __('Todos') }}</option>
+                        <option value="present">{{ __('Presentes') }}</option>
+                        <option value="absent">{{ __('Ausentes') }}</option>
+                    </select>
+                </div>
+            </div>
+            <p id="rosterCount" class="mt-3 text-sm text-gray-500"></p>
+            <div id="attendanceRoster" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+        </section>
 
-                <form id="attendanceForm" class="mt-6 space-y-4">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700">{{ __('Nome') }}</label>
-                        <input type="text" name="name" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm" placeholder="{{ __('Padrão: Attendance #ID') }}">
-                    </div>
-                    <div class="grid gap-4 md:grid-cols-2">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700">{{ __('Data') }}</label>
-                            <input type="date" name="attendance_date" value="{{ $courseClassAttendance->attendance_date ? \Illuminate\Support\Carbon::parse($courseClassAttendance->attendance_date)->format('Y-m-d') : '' }}" required class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700">{{ __('Horas') }}</label>
-                            <input type="number" min="0.25" step="0.25" name="duration_hours" value="1" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm">
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap gap-3">
-                        <button type="submit" class="rounded-xl bg-cyan-600 px-4 py-2 text-white">{{ __('Salvar sessão') }}</button>
-                        <button type="button" id="deleteAttendanceButton" class="rounded-xl bg-red-500 px-4 py-2 text-white">{{ __('Excluir sessão') }}</button>
-                    </div>
-                </form>
+        {{-- Ver como aluno --}}
+        <section class="rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-gray-200">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                <div>
+                    <h2 class="text-xl font-semibold text-gray-900">{{ __('Ver como aluno') }}</h2>
+                    <p class="mt-1 text-sm text-gray-500">{{ __('Selecione um aluno para visualizar a sessão exatamente como ele vê: exercícios, progresso e respostas enviadas (somente leitura).') }}</p>
+                </div>
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <select id="previewStudent" class="min-w-64 rounded-xl border-gray-300 shadow-sm text-sm">
+                        <option value="">{{ __('Selecione um aluno...') }}</option>
+                    </select>
+                </div>
             </div>
 
-            <div class="rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-gray-200">
-                <h2 class="text-xl font-semibold text-gray-900">{{ __('Gerenciar presença') }}</h2>
-                <p class="mt-1 text-sm text-gray-500">
-                    {{ request()->boolean('guest') ? __('Visualização somente leitura da presença nesta sessão.') : __('Clique em cada aluno para alternar entre presente e ausente nesta sessão.') }}
-                </p>
+            <div id="previewPresence" class="mt-4 hidden rounded-2xl px-4 py-3 text-sm ring-1"></div>
 
-                <div id="attendanceRoster" class="mt-6 grid gap-3 sm:grid-cols-2"></div>
+            <div id="previewEmpty" class="mt-4 rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center text-sm text-gray-500">
+                {{ __('Escolha um aluno acima para pré-visualizar os exercícios dele nesta sessão.') }}
             </div>
+
+            <div id="previewBody" class="mt-4 hidden">
+                <div class="rounded-2xl bg-gray-50 p-4 ring-1 ring-gray-200">
+                    <div class="flex justify-between text-sm text-gray-700"><span id="previewStepLabel"></span><span id="previewPctLabel" class="font-semibold"></span></div>
+                    <div class="mt-2 h-3 overflow-hidden rounded-full bg-gray-200"><div id="previewBar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-500" style="width:0%"></div></div>
+                    <div id="previewTracks" class="mt-3 flex flex-wrap gap-2"></div>
+                    <div id="previewSteps" class="mt-2 flex flex-wrap gap-2"></div>
+                </div>
+                <div id="previewCard" class="mt-4 rounded-[24px] bg-white p-6 ring-1 ring-gray-200"></div>
+                <div class="mt-4 flex justify-between">
+                    <button id="previewPrevBtn" type="button" class="rounded-xl bg-white px-4 py-2 text-sm ring-1 ring-gray-300">{{ __('← Anterior') }}</button>
+                    <button id="previewNextBtn" type="button" class="rounded-xl bg-sky-600 px-4 py-2 text-sm text-white">{{ __('Próximo →') }}</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="{{ request()->boolean('guest') ? 'hidden' : '' }} rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-gray-200">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                <div>
+                    <h2 class="text-xl font-semibold text-gray-900">{{ __('Exercícios desta sessão') }}</h2>
+                    <p class="mt-1 text-sm text-gray-500">{{ __('Exercícios do curso aparecem automaticamente em todas as sessões. Anexe abaixo apenas os exercícios extras desta sessão.') }}</p>
+                </div>
+                <div class="flex flex-wrap gap-3 text-sm">
+                    <a id="manageCourseExercisesLink" href="#" class="text-sm text-amber-600 underline">{{ __('Gerenciar exercícios do curso') }}</a>
+                    <a href="{{ route('exercises.index') }}" class="text-sm text-purple-600 underline">{{ __('Abrir banco de exercícios') }}</a>
+                </div>
+            </div>
+            <div id="inheritedBox" class="mt-4 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+                <h3 class="font-semibold text-amber-900">{{ __('Herdados do curso (automático)') }}</h3>
+                <div id="inheritedList" class="mt-2 space-y-2"></div>
+            </div>
+            <div class="mt-4 flex gap-2">
+                <input id="bankSearch" class="flex-1 rounded-xl border-gray-300 shadow-sm" placeholder="{{ __('Buscar no banco para anexar...') }}">
+                <button id="bankSearchBtn" type="button" class="rounded-xl bg-purple-600 px-4 py-2 text-white text-sm">{{ __('Buscar') }}</button>
+            </div>
+            <div id="bankResults" class="mt-3 grid gap-2 md:grid-cols-2"></div>
+            <h3 class="mt-6 font-semibold text-gray-800">{{ __('Extras desta sessão (ordem após os herdados)') }}</h3>
+            <div id="attachedList" class="mt-2 space-y-2"></div>
+            <div class="mt-6 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                <h3 class="font-semibold text-gray-800">{{ __('Submissões / correção') }}</h3>
+                <p class="text-xs text-gray-500">{{ __('Filtre por aluno ou use o aluno da pré-visualização.') }}</p>
+            </div>
+            <div class="mt-2 flex flex-wrap gap-2 text-sm">
+                <select id="subStudent" class="rounded-xl border-gray-300"><option value="">{{ __('Todos os alunos') }}</option></select>
+                <select id="subStatus" class="rounded-xl border-gray-300"><option value="">{{ __('Todos') }}</option><option value="submitted">{{ __('Aguardando correção') }}</option><option value="graded">{{ __('Corrigidos') }}</option><option value="started">{{ __('Iniciados') }}</option></select>
+                <button id="subReload" type="button" class="rounded-xl bg-white px-3 py-2 ring-1 ring-gray-300">{{ __('Recarregar') }}</button>
+                <button id="subUsePreview" type="button" class="rounded-xl bg-sky-50 px-3 py-2 text-sky-700 ring-1 ring-sky-200">{{ __('Usar aluno da pré-visualização') }}</button>
+            </div>
+            <div id="subList" class="mt-3 space-y-2 text-sm"></div>
         </section>
 
         <section class="{{ request()->boolean('guest') ? 'hidden' : '' }} rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-gray-200">
@@ -127,9 +185,52 @@
     </div>
 </div>
 
+{{-- Editar sessão: modal --}}
+@if(!request()->boolean('guest'))
+<div id="sessionModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div id="sessionModalBackdrop" class="absolute inset-0 bg-gray-900/60"></div>
+    <div class="relative w-full max-w-lg rounded-[24px] bg-white p-6 shadow-2xl">
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <h2 class="text-xl font-semibold text-gray-900">{{ __('Editar sessão') }}</h2>
+                <p class="mt-1 text-sm text-gray-500">{{ __('Atualize nome, data e duração da sessão. O progresso dos alunos será recalculado automaticamente.') }}</p>
+            </div>
+            <button id="closeSessionModalButton" type="button" class="rounded-xl bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-200">✕</button>
+        </div>
+        <form id="attendanceForm" class="mt-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700">{{ __('Nome') }}</label>
+                <input type="text" name="name" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm" placeholder="{{ __('Padrão: Attendance #ID') }}">
+            </div>
+            <div class="grid gap-4 md:grid-cols-2">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">{{ __('Data') }}</label>
+                    <input type="date" name="attendance_date" value="{{ $courseClassAttendance->attendance_date ? \Illuminate\Support\Carbon::parse($courseClassAttendance->attendance_date)->format('Y-m-d') : '' }}" required class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">{{ __('Horas') }}</label>
+                    <input type="number" min="0.25" step="0.25" name="duration_hours" value="1" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm">
+                </div>
+            </div>
+            <div class="flex flex-wrap justify-between gap-3 pt-2">
+                <button type="button" id="deleteAttendanceButton" class="rounded-xl bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 ring-1 ring-red-200 hover:bg-red-100">{{ __('Excluir sessão') }}</button>
+                <div class="flex gap-3">
+                    <button type="button" id="cancelSessionModalButton" class="rounded-xl bg-white px-4 py-2 text-sm text-gray-700 ring-1 ring-gray-300">{{ __('Cancelar') }}</button>
+                    <button type="submit" class="rounded-xl bg-cyan-600 px-4 py-2 text-sm font-semibold text-white">{{ __('Salvar sessão') }}</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+@else
+<form id="attendanceForm" class="hidden"><input type="hidden" name="name"><input type="hidden" name="attendance_date"><input type="hidden" name="duration_hours"></form>
+<button id="deleteAttendanceButton" type="button" class="hidden"></button>
+@endif
+
 <script>
 const token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 const currentUserId = @json(auth()->id());
+const apiBase = @json(url('/api'));
 const isGuestMode = @json(request()->boolean('guest'));
 const classId = @json($courseClass->id);
 const attendanceId = @json($courseClassAttendance->id);
@@ -145,6 +246,9 @@ const attendanceForm = document.getElementById('attendanceForm');
 const attendanceRoster = document.getElementById('attendanceRoster');
 const deleteAttendanceButton = document.getElementById('deleteAttendanceButton');
 const refreshButton = document.getElementById('refreshButton');
+const rosterSearch = document.getElementById('rosterSearch');
+const rosterFilter = document.getElementById('rosterFilter');
+const rosterCount = document.getElementById('rosterCount');
 const annotationForm = document.getElementById('annotationForm');
 const annotationStudent = document.getElementById('annotationStudent');
 const annotationDate = document.getElementById('annotationDate');
@@ -309,16 +413,35 @@ async function fetchAttendanceData() {
     renderAttendance();
 }
 
+// ---- Session modal ----
+const sessionModal = document.getElementById('sessionModal');
+function openSessionModal() {
+    if (!sessionModal) return;
+    sessionModal.classList.remove('hidden');
+    sessionModal.classList.add('flex');
+}
+function closeSessionModal() {
+    if (!sessionModal) return;
+    sessionModal.classList.add('hidden');
+    sessionModal.classList.remove('flex');
+}
+document.getElementById('openSessionModalButton')?.addEventListener('click', openSessionModal);
+document.getElementById('closeSessionModalButton')?.addEventListener('click', closeSessionModal);
+document.getElementById('cancelSessionModalButton')?.addEventListener('click', closeSessionModal);
+document.getElementById('sessionModalBackdrop')?.addEventListener('click', closeSessionModal);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSessionModal(); });
+
 function renderAttendance() {
     className.textContent = classData.name;
     courseTitle.textContent = classData.course?.title || '';
     attendanceName.textContent = attendanceData.name;
     attendanceMeta.textContent = `${formatDateInputValue(attendanceData.attendance_date)} • ${formatHours(attendanceData.duration_hours)}`;
     attendanceHours.textContent = formatHours(attendanceData.duration_hours);
-    attendanceForm.name.value = attendanceData.name ?? '';
-    attendanceForm.attendance_date.value = formatDateInputValue(attendanceData.attendance_date);
-    attendanceForm.duration_hours.value = attendanceData.duration_hours ?? 1;
+    if (attendanceForm.name) attendanceForm.name.value = attendanceData.name ?? '';
+    if (attendanceForm.attendance_date) attendanceForm.attendance_date.value = formatDateInputValue(attendanceData.attendance_date);
+    if (attendanceForm.duration_hours) attendanceForm.duration_hours.value = attendanceData.duration_hours ?? 1;
     renderAnnotationStudentOptions(annotationStudent.value);
+    renderStudentSelectors();
 
     const enrollments = classData?.enrollments || [];
     const attendanceRecordMap = getAttendanceRecordMap();
@@ -339,10 +462,47 @@ function renderAttendance() {
                 {{ __('Nenhum aluno está matriculado nesta turma.') }}
             </div>
         `;
+        if (rosterCount) rosterCount.textContent = '';
         return;
     }
 
-    attendanceRoster.innerHTML = enrollments.map(enrollment => {
+    renderRoster();
+}
+
+function filteredEnrollments() {
+    const enrollments = classData?.enrollments || [];
+    const recordMap = getAttendanceRecordMap();
+    const q = (rosterSearch?.value || '').toLowerCase().trim();
+    const f = rosterFilter?.value || 'all';
+    return enrollments.filter(en => {
+        const present = recordMap.has(String(en.student_id));
+        if (f === 'present' && !present) return false;
+        if (f === 'absent' && present) return false;
+        if (q) {
+            const hay = `${en.student?.full_name || ''} ${en.student?.email || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+}
+
+function renderRoster() {
+    const enrollments = classData?.enrollments || [];
+    const list = filteredEnrollments();
+    const attendanceRecordMap = getAttendanceRecordMap();
+    const workloadHours = Number(classData?.course?.workload_hours ?? 0);
+
+    if (rosterCount) {
+        const presentTotal = attendanceData.records?.length || 0;
+        rosterCount.textContent = `${list.length} / ${enrollments.length} {{ __('alunos exibidos') }} • ${presentTotal} {{ __('presentes') }}`;
+    }
+
+    if (!list.length) {
+        attendanceRoster.innerHTML = `<div class="col-span-full rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center text-gray-500">{{ __('Nenhum aluno corresponde ao filtro.') }}</div>`;
+        return;
+    }
+
+    attendanceRoster.innerHTML = list.map(enrollment => {
         const record = attendanceRecordMap.get(String(enrollment.student_id));
         const present = Boolean(record);
         const progressHours = Number(enrollment.progress_hours ?? 0);
@@ -351,7 +511,7 @@ function renderAttendance() {
 
         return `
             <div
-                class="attendanceToggle relative w-full rounded-2xl border p-4 pr-24 text-left transition ${isGuestMode ? 'cursor-default' : ''} ${present ? 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100/70' : 'border-gray-200 bg-white hover:bg-gray-50'}"
+                class="attendanceToggle relative w-full rounded-2xl border p-4 pr-24 text-left transition ${isGuestMode ? 'cursor-default' : 'cursor-pointer'} ${present ? 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100/70' : 'border-gray-200 bg-white hover:bg-gray-50'}"
                 data-student-id="${enrollment.student_id}"
                 data-record-id="${record?.id ?? ''}"
             >
@@ -360,8 +520,8 @@ function renderAttendance() {
                 </span>
                 <div class="min-w-0">
                     <div class="pr-2">
-                        <p class="text-base font-semibold text-gray-900">${enrollment.student?.full_name || ''}</p>
-                        <p class="mt-1 break-all text-sm text-gray-500">${enrollment.student?.email || ''}</p>
+                        <p class="text-base font-semibold text-gray-900">${escapeHtml(enrollment.student?.full_name || '')}</p>
+                        <p class="mt-1 break-all text-sm text-gray-500">${escapeHtml(enrollment.student?.email || '')}</p>
                     </div>
                 </div>
                 <div class="mt-4 flex items-center justify-between gap-3 text-sm">
@@ -370,10 +530,13 @@ function renderAttendance() {
                 </div>
                 <div class="mt-3 flex items-center gap-3 ${isGuestMode ? 'hidden' : ''}">
                     <label class="text-xs font-medium text-gray-600">{{ __('Nota') }}</label>
-                    <input type="number" min="0" max="100" step="0.01" class="gradeInput block w-24 rounded-lg border-gray-300 shadow-sm text-sm" data-student-id="${enrollment.student_id}" value="${grade}" ${present ? '' : 'disabled'}>
+                    <input type="number" min="0" max="100" step="0.01" class="gradeInput block w-24 rounded-lg border-gray-300 shadow-sm text-sm" data-student-id="${enrollment.student_id}" value="${escapeHtml(grade)}" ${present ? '' : 'disabled'}>
                 </div>
-                <div class="${isGuestMode ? 'hidden' : ''} mt-4 flex justify-end">
-                    ${present ? `
+                <div class="mt-3 flex flex-wrap justify-end gap-2">
+                    <button type="button" class="previewAsButton rounded-xl bg-white px-3 py-2 text-xs font-semibold text-sky-700 ring-1 ring-sky-200 hover:bg-sky-50" data-student-id="${enrollment.student_id}">
+                        {{ __('Ver como aluno') }}
+                    </button>
+                    ${!isGuestMode && present ? `
                         <button
                             type="button"
                             class="openAnnotationButton rounded-xl bg-sky-600 px-3 py-2 text-sm font-medium text-white"
@@ -382,14 +545,191 @@ function renderAttendance() {
                         >
                             {{ __('Anotar ocorrência') }}
                         </button>
-                    ` : `
-                        <span class="text-xs text-gray-400">{{ __('Crie o registro de presença para anotar nesta sessão.') }}</span>
-                    `}
+                    ` : (!isGuestMode && !present ? `<span class="w-full text-right text-xs text-gray-400">{{ __('Crie o registro de presença para anotar nesta sessão.') }}</span>` : '')}
                 </div>
             </div>
         `;
     }).join('');
 }
+
+rosterSearch?.addEventListener('input', renderRoster);
+rosterFilter?.addEventListener('change', renderRoster);
+
+// ---- Ver como aluno (read-only preview) ----
+const previewStudent = document.getElementById('previewStudent');
+const previewEmpty = document.getElementById('previewEmpty');
+const previewBody = document.getElementById('previewBody');
+const previewPresence = document.getElementById('previewPresence');
+const previewCard = document.getElementById('previewCard');
+const previewStepsEl = document.getElementById('previewSteps');
+const previewTracksEl = document.getElementById('previewTracks');
+const previewBar = document.getElementById('previewBar');
+const previewStepLabel = document.getElementById('previewStepLabel');
+const previewPctLabel = document.getElementById('previewPctLabel');
+const subStudent = document.getElementById('subStudent');
+let previewData = null;
+let previewIdx = 0;
+let previewTrack = null;
+
+function renderStudentSelectors() {
+    const enrollments = [...(classData?.enrollments || [])].sort((a, b) =>
+        String(a.student?.full_name || '').localeCompare(String(b.student?.full_name || '')));
+    const recordMap = getAttendanceRecordMap();
+    const keepPreview = previewStudent.value;
+    const keepSub = subStudent ? subStudent.value : '';
+
+    previewStudent.innerHTML = `<option value="">{{ __('Selecione um aluno...') }}</option>` + enrollments.map(en =>
+        `<option value="${en.student_id}" ${String(en.student_id) === String(keepPreview) ? 'selected' : ''}>${escapeHtml(en.student?.full_name || ('#'+en.student_id))} ${recordMap.has(String(en.student_id)) ? '• ' + @json(__('presente')) : '• ' + @json(__('ausente'))}</option>`
+    ).join('');
+
+    if (subStudent) {
+        subStudent.innerHTML = `<option value="">{{ __('Todos os alunos') }}</option>` + enrollments.map(en =>
+            `<option value="${en.student_id}" ${String(en.student_id) === String(keepSub) ? 'selected' : ''}>${escapeHtml(en.student?.full_name || ('#'+en.student_id))}</option>`
+        ).join('');
+    }
+}
+
+async function loadPreview(studentId) {
+    if (!studentId) {
+        previewData = null;
+        previewEmpty.classList.remove('hidden');
+        previewBody.classList.add('hidden');
+        previewPresence.classList.add('hidden');
+        return;
+    }
+    const recordMap = getAttendanceRecordMap();
+    const record = recordMap.get(String(studentId));
+    const enrollment = (classData?.enrollments || []).find(e => String(e.student_id) === String(studentId));
+    const label = enrollment?.student?.full_name || ('#' + studentId);
+
+    previewPresence.classList.remove('hidden');
+    if (record) {
+        previewPresence.className = 'mt-4 rounded-2xl px-4 py-3 text-sm ring-1 bg-emerald-50 text-emerald-800 ring-emerald-200';
+        previewPresence.textContent = `${label} • {{ __('presente nesta sessão') }} ({{ __('registro') }} #${record.id}) — {{ __('abaixo está exatamente o que ele vê em Meus exercícios') }}.`;
+    } else {
+        previewPresence.className = 'mt-4 rounded-2xl px-4 py-3 text-sm ring-1 bg-amber-50 text-amber-800 ring-amber-200';
+        previewPresence.textContent = `${label} • {{ __('ausente nesta sessão (sem registro de presença)') }} — {{ __('os exercícios aparecem, mas o aluno ausente normalmente não realiza a sessão') }}.`;
+    }
+
+    const r = await fetch(`${apiBase}/attendances/${attendanceId}/exercise-progress?student_id=${studentId}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!r.ok) {
+        previewEmpty.classList.remove('hidden');
+        previewEmpty.textContent = @json(__('Não foi possível carregar o progresso deste aluno.'));
+        previewBody.classList.add('hidden');
+        return;
+    }
+    previewData = await r.json();
+    previewIdx = 0;
+    previewTrack = (previewData.tracks || [])[0]?.track ?? previewData.steps[0]?.track ?? null;
+    // land on the first open exercise of the first track, like the student sees
+    const firstOpen = previewData.steps.findIndex(s => s.track === previewTrack && !s.locked && !s.finished);
+    if (firstOpen >= 0) previewIdx = firstOpen;
+    previewEmpty.classList.add('hidden');
+    previewBody.classList.remove('hidden');
+    renderPreview();
+}
+
+function previewTrackSteps() {
+    if (!previewData) return [];
+    return previewData.steps.map((s, i) => ({ ...s, _i: i })).filter(s => s.track === previewTrack);
+}
+
+function renderPreview() {
+    if (!previewData || !previewData.steps.length) {
+        previewCard.innerHTML = `<p class="text-sm text-gray-500">{{ __('Nenhum exercício nesta sessão.') }}</p>`;
+        previewStepsEl.innerHTML = '';
+        if (previewTracksEl) previewTracksEl.innerHTML = '';
+        previewBar.style.width = '0%';
+        previewStepLabel.textContent = '';
+        previewPctLabel.textContent = previewData ? `0/${previewData.total} • 0%` : '';
+        return;
+    }
+    if (!previewData.steps.some(s => s.track === previewTrack)) previewTrack = previewData.steps[0].track;
+    previewIdx = Math.max(0, Math.min(previewIdx, previewData.steps.length - 1));
+    const total = previewData.steps.length;
+    const done = previewData.steps.filter(s => s.finished).length;
+    previewBar.style.width = previewData.percent + '%';
+    previewPctLabel.textContent = `${done}/${total} • ${previewData.percent}%`;
+    const list = previewTrackSteps();
+    const posInTrack = list.findIndex(s => s._i === previewIdx);
+    previewStepLabel.textContent = `${previewTrack} • {{ __('Exercício') }} ${posInTrack >= 0 ? posInTrack + 1 : '-'} {{ __('de') }} ${list.length}`;
+    if (previewTracksEl) previewTracksEl.innerHTML = (previewData.tracks || []).map(t =>
+        `<button data-track="${t.track}" class="rounded-full px-3 py-1 text-xs font-semibold ${t.track === previewTrack ? 'bg-sky-600 text-white' : 'bg-gray-100 text-gray-600'}">${t.label} ${t.finished}/${t.total}${t.percent === 100 ? ' ✓' : ''}</button>`
+    ).join('');
+    previewStepsEl.innerHTML = list.map((s, k) =>
+        `<button data-i="${s._i}" ${s.locked ? 'disabled' : ''} class="rounded-full px-3 py-1 text-xs font-semibold ${s.finished ? 'bg-emerald-500 text-white' : (s._i === previewIdx ? 'bg-sky-600 text-white' : (s.locked ? 'bg-gray-100 text-gray-400 opacity-60' : 'bg-gray-100 text-gray-600'))}">${k + 1}${s.finished ? ' ✓' : (s.locked ? ' 🔒' : '')}</button>`
+    ).join('');
+
+    const st = previewData.steps[previewIdx], ex = st.exercise, sub = st.submission;
+    if (st.locked) {
+        previewCard.innerHTML = `<p class="text-xs font-semibold uppercase tracking-[0.2em] text-gray-400">{{ __('Visão do aluno (somente leitura)') }} • ${escapeHtml(st.track)}</p><h2 class="mt-1 text-xl font-semibold">${escapeHtml(ex.title)} 🔒</h2><p class="mt-2 text-sm text-gray-600">{{ __('Bloqueado para o aluno até concluir a aula anterior da trilha.') }}</p>` + previewAdminBar(ex.id, sub);
+        return;
+    }
+    let body = '';
+    if (ex.instructions) body += `<div class="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">${ex.instructions}</div>`;
+    if (ex.description) body += `<p class="mt-2 text-sm text-gray-600">${escapeHtml(ex.description)}</p>`;
+    if (ex.attachment_path) body += `<span class="mt-2 inline-block text-sm text-gray-400">⬇ ${escapeHtml(ex.attachment_name || 'material de apoio')} ({{ __('disponível para o aluno') }})</span>`;
+    if (ex.type === 'multiple_choice') {
+        body += `<div class="mt-4 space-y-2">${(ex.options || []).map(o => {
+            const selected = sub?.selected_option_id == o.id;
+            const correct = !!o.is_correct;
+            const cls = selected ? (correct ? 'border-emerald-500 bg-emerald-50' : 'border-red-400 bg-red-50') : (correct && sub?.status === 'graded' ? 'border-emerald-300 bg-emerald-50/50' : 'border-gray-200 bg-white');
+            return `<div class="flex gap-3 rounded-xl border p-3 ${cls}"><input type="radio" disabled ${selected ? 'checked' : ''} class="mt-1"><span class="text-sm">${escapeHtml(o.option_text)} ${selected ? ' <b>(' + @json(__('resposta do aluno')) + ')</b>' : ''} ${correct && sub?.status === 'graded' ? ' <span class="text-emerald-600">✓</span>' : ''}</span></div>`;
+        }).join('')}</div>`;
+    }
+    if (ex.type === 'open_text') {
+        body += sub?.open_answer
+            ? `<div class="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-800 whitespace-pre-wrap">${escapeHtml(sub.open_answer)}</div>`
+            : `<p class="mt-4 text-sm italic text-gray-400">{{ __('Aluno ainda não respondeu.') }}</p>`;
+    }
+    if (ex.type === 'file_upload') {
+        const upFiles = (sub?.files?.length ? sub.files : (sub?.file_name ? [{ name: sub.file_name }] : []));
+        body += upFiles.length
+            ? `<div class="mt-4 text-sm"><p>{{ __('Arquivos enviados:') }} <b>${upFiles.length}</b>${ex.min_files ? ` (mínimo ${ex.min_files})` : ''}</p><ul class="mt-1 space-y-1">${upFiles.map(f => `<li>📄 ${escapeHtml(f.name || '').trim() || '{{ __('arquivo') }}'}</li>`).join('')}</ul><p class="mt-1 text-gray-500">status: ${escapeHtml(sub.status || '')}</p></div>`
+            : `<p class="mt-4 text-sm italic text-gray-400">{{ __('Nenhum arquivo enviado.') }}</p>`;
+        if (sub?.open_answer) body += `<div class="mt-2 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm whitespace-pre-wrap">${escapeHtml(sub.open_answer)}</div>`;
+    }
+    if (ex.type === 'custom_html') {
+        const payload = sub?.result_payload ? escapeHtml(JSON.stringify(sub.result_payload).slice(0, 500)) : '';
+        body += sub?.result_payload
+            ? `<div class="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-xs text-gray-700"><p class="font-semibold text-gray-500 uppercase tracking-wide">{{ __('Resultado interativo enviado') }}</p><pre class="mt-1 whitespace-pre-wrap">${payload}</pre></div>`
+            : `<p class="mt-4 text-sm italic text-gray-400">{{ __('Exercício interativo ainda não concluído pelo aluno.') }}</p>`;
+    }
+    if (sub?.score != null) body += `<p class="mt-3 text-sm">{{ __('Nota:') }} <b>${escapeHtml(sub.score)}</b> • status: ${escapeHtml(sub.status || '')}</p>`;
+    else if (sub) body += `<p class="mt-3 text-sm text-gray-500">status: ${escapeHtml(sub.status || '')} • {{ __('ainda sem nota') }}</p>`;
+    else body += `<p class="mt-3 text-sm text-gray-400">{{ __('Sem submissão.') }}</p>`;
+    if (sub?.feedback) body += `<p class="mt-1 text-sm text-gray-600">Feedback: ${escapeHtml(sub.feedback)}</p>`;
+
+    previewCard.innerHTML = `<p class="text-xs font-semibold uppercase tracking-[0.2em] text-gray-400">{{ __('Visão do aluno (somente leitura)') }} • ${escapeHtml(ex.type)} • ${escapeHtml(ex.points)} pts ${st.finished ? '• ✓ ' + @json(__('concluído')) : '• ' + @json(__('pendente')))}</p><h2 class="mt-1 text-xl font-semibold">${escapeHtml(ex.title)}</h2>` + body + previewAdminBar(ex.id, sub);
+}
+
+function previewAdminBar(exId, sub) {
+    if (isGuestMode) return '';
+    const finished = !!sub && (sub.status === 'submitted' || sub.status === 'graded');
+    return `<div class="mt-4 flex flex-wrap gap-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
+        <span class="w-full text-xs font-bold uppercase tracking-widest text-amber-700">{{ __('Ação do instrutor') }}</span>
+        ${finished
+            ? `<button data-override="reopened" data-ex="${exId}" class="rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-300">{{ __('↩ Reabrir (voltar a pendente)') }}</button>`
+            : `<button data-override="cleared" data-ex="${exId}" class="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">{{ __('✓ Marcar como concluído') }}</button>`}
+        <span data-override-msg class="text-xs"></span>
+    </div>`;
+}
+
+previewStudent?.addEventListener('change', (e) => loadPreview(e.target.value));
+previewTracksEl?.addEventListener('click', (e) => { const b = e.target.closest('[data-track]'); if (!b || !previewData) return; previewTrack = b.dataset.track; const list = previewTrackSteps(); const open = list.find(s => !s.locked); previewIdx = (open ? open._i : (list[0]?._i ?? 0)); renderPreview(); });
+previewCard?.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-override]');
+    if (!b || isGuestMode) return;
+    const action = b.dataset.override;
+    if (!confirm(action === 'cleared' ? @json(__('Marcar este exercício como concluído para o aluno?')) : @json(__('Reabrir este exercício (voltar a pendente)?'))) return;
+    const msg = previewCard.querySelector('[data-override-msg]');
+    const r = await fetch(`${apiBase}/course-class-attendances/${attendanceId}/progress-override`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'X-User-Id': currentUserId, Accept: 'application/json' }, body: JSON.stringify({ student_id: Number(previewStudent.value), class_exercise_id: Number(b.dataset.ex), action, user_id: currentUserId }) });
+    if (r.ok) { loadPreview(previewStudent.value); loadSubs(); }
+    else if (msg) { const j = await r.json().catch(() => null); msg.innerHTML = `<span class="text-red-600">${escapeHtml(j?.message || ('Erro ' + r.status))}</span>`; }
+});
+previewStepsEl?.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b || b.disabled || !previewData) return; previewIdx = Number(b.dataset.i); renderPreview(); });
+document.getElementById('previewPrevBtn')?.addEventListener('click', () => { const list = previewTrackSteps().map(s => s._i).sort((a, b) => a - b); const p = list.filter(i => i < previewIdx).pop(); if (p != null) { previewIdx = p; renderPreview(); } });
+document.getElementById('previewNextBtn')?.addEventListener('click', () => { const list = previewTrackSteps().map(s => s._i).sort((a, b) => a - b); const n = list.find(i => i > previewIdx && !previewData.steps[i].locked); if (n != null) { previewIdx = n; renderPreview(); } });
 
 attendanceForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -413,6 +753,7 @@ attendanceForm.addEventListener('submit', async (e) => {
     });
 
     if (res.ok) {
+        closeSessionModal();
         await fetchAttendanceData();
     } else {
         const error = await res.json().catch(() => null);
@@ -455,6 +796,15 @@ document.addEventListener('input', (e) => {
 });
 
 attendanceRoster.addEventListener('click', async (e) => {
+    const previewBtn = e.target.closest('.previewAsButton');
+    if (previewBtn) {
+        e.stopPropagation();
+        previewStudent.value = String(previewBtn.dataset.studentId);
+        await loadPreview(previewBtn.value || previewBtn.dataset.studentId);
+        document.getElementById('previewStudent').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+    }
+
     if (isGuestMode) return;
 
     const annotationButton = e.target.closest('.openAnnotationButton');
@@ -509,6 +859,7 @@ attendanceRoster.addEventListener('click', async (e) => {
 
     if (res.ok) {
         await fetchAttendanceData();
+        if (previewStudent.value) await loadPreview(previewStudent.value);
     } else {
         const error = await res.json().catch(() => null);
         alert(error?.message || (recordId ? @json(__('Erro ao remover presença')) : @json(__('Erro ao adicionar presença'))));
@@ -538,7 +889,7 @@ deleteAttendanceButton.addEventListener('click', async () => {
     }
 });
 
-refreshButton.addEventListener('click', fetchAttendanceData);
+refreshButton.addEventListener('click', async () => { await fetchAttendanceData(); if (previewStudent.value) await loadPreview(previewStudent.value); });
 annotationStudent.addEventListener('change', updateAnnotationContext);
 clearAnnotationButton.addEventListener('click', resetAnnotationForm);
 annotationForm.addEventListener('submit', async (e) => {
@@ -583,6 +934,44 @@ annotationForm.addEventListener('submit', async (e) => {
 });
 
 populateAnnotationWarningLevels();
-fetchAttendanceData();
+fetchAttendanceData().then(()=>{ try{ loadAttached(); loadSubs(); searchBank(); }catch(e){} });
+
+// ---- Exercises attach + submissions ----
+const bankSearch=document.getElementById('bankSearch'), bankSearchBtn=document.getElementById('bankSearchBtn'), bankResults=document.getElementById('bankResults'), attachedList=document.getElementById('attachedList'), subList=document.getElementById('subList'), inheritedList=document.getElementById('inheritedList');
+function getCourseId(){ return classData?.course?.id || classData?.course_id || null; }
+async function loadAttached(){ if(isGuestMode) return;
+  const courseId = getCourseId();
+  const manageLink = document.getElementById('manageCourseExercisesLink');
+  if (manageLink && courseId) manageLink.href = @json(url('/courses')) + `/${courseId}`;
+  if (courseId) {
+    try {
+      const rc = await fetch(`${apiBase}/courses/${courseId}/exercises`,{credentials:'same-origin',headers:{Accept:'application/json','X-User-Id':currentUserId}});
+      const jc = await rc.json();
+      inheritedList.innerHTML=(jc||[]).map((l,i)=>`<div class="flex items-center justify-between rounded-xl border border-amber-200 bg-white px-3 py-2"><span class="text-sm"><b>${i+1}.</b> ${escapeHtml(l.exercise?.title)} <span class="text-gray-400">(${escapeHtml(l.exercise?.type)})</span> <span class="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">curso</span></span></div>`).join('')||'<p class="text-sm text-amber-800/70">Nenhum exercício no curso. Adicione na página do curso.</p>';
+    } catch(e) { inheritedList.innerHTML=''; }
+  }
+  const r=await fetch(`${apiBase}/course-class-attendances/${attendanceId}/exercises`,{credentials:'same-origin',headers:{Accept:'application/json','X-User-Id':currentUserId}}); const j=await r.json();
+  attachedList.innerHTML=(j||[]).map((l,i)=>`<div class="flex items-center justify-between rounded-xl border px-3 py-2"><span class="text-sm"><b>${i+1}.</b> ${escapeHtml(l.exercise?.title)} <span class="text-gray-400">(${escapeHtml(l.exercise?.type)})</span></span><span class="flex gap-1"><button data-up="${l.id}" class="px-2">↑</button><button data-down="${l.id}" class="px-2">↓</button><button data-detach="${l.id}" class="text-red-500 px-2">✕</button></span></div>`).join('')||'<p class="text-sm text-gray-500">Nenhum exercício extra nesta sessão.</p>';
+  attachedList._ids=(j||[]).map(x=>x.id); }
+async function searchBank(){ if(isGuestMode) return; const q=bankSearch.value||''; const r=await fetch(`${apiBase}/course-class-attendances/${attendanceId}/bank?search=${encodeURIComponent(q)}`,{credentials:'same-origin',headers:{Accept:'application/json','X-User-Id':currentUserId}}); const j=await r.json();
+  bankResults.innerHTML=(j.data||[]).map(e=>{
+    const disabled = e.attached || e.inherited;
+    const label = e.attached ? 'Anexado' : (e.inherited ? 'Herdado do curso' : 'Anexar');
+    return `<div class="rounded-xl border p-3 text-sm"><p class="font-semibold">${escapeHtml(e.title)}</p><p class="text-xs text-gray-500">${escapeHtml(e.type)} • ${escapeHtml(e.points)} pts ${e.attached ? '• ✓ anexado' : ''}${e.inherited ? '• ⬆ herdado do curso' : ''}</p><button data-attach="${e.id}" ${disabled ? 'disabled class="mt-2 rounded-lg bg-gray-200 px-3 py-1.5 text-gray-500 text-xs"' : 'class="mt-2 rounded-lg bg-purple-600 px-3 py-1.5 text-white text-xs"'}>${label}</button></div>`; }).join(''); }
+async function loadSubs(){ if(isGuestMode) return; const st=document.getElementById('subStatus').value; const stu=subStudent?.value || ''; const r=await fetch(`${apiBase}/course-class-attendances/${attendanceId}/exercise-submissions?status=${st}${stu ? `&student_id=${stu}` : ''}`,{credentials:'same-origin',headers:{Accept:'application/json','X-User-Id':currentUserId}}); const j=await r.json();
+  subList.innerHTML=(j.data||[]).map(s=>`<div class="rounded-xl border px-3 py-2"><div class="flex flex-col gap-2 md:flex-row md:justify-between"><span><b>${escapeHtml(s.exercise?.title)}</b> • ${escapeHtml(s.student?.full_name)} • ${escapeHtml(s.status)} • nota ${s.score??'-'}</span><span class="flex flex-wrap gap-1"><input data-grade="${s.id}" type="number" min="0" step="0.5" value="${s.score??''}" class="w-20 rounded-lg border-gray-300 text-sm" placeholder="nota"><button data-save-grade="${s.id}" class="rounded-lg bg-emerald-600 px-2 py-1 text-white text-xs">Salvar</button>${s.file_path?`<a href="${apiBase}/exercise-submissions/${s.id}/download" class="rounded-lg bg-white px-2 py-1 ring-1 ring-gray-300 text-xs">⬇ arquivo</a>`:''}</span></div>${s.open_answer?`<p class="mt-1 text-gray-600">“${escapeHtml(String(s.open_answer).slice(0,300))}”</p>`:''}</div>`).join('')||'<p class="text-gray-500">Sem submissões.</p>'; }
+if(bankSearchBtn){ bankSearchBtn.onclick=searchBank; loadAttached(); loadSubs(); searchBank(); document.getElementById('subReload').onclick=loadSubs; document.getElementById('subStatus').onchange=loadSubs;
+  subStudent?.addEventListener('change', loadSubs);
+  document.getElementById('subUsePreview')?.addEventListener('click', () => { if (previewStudent.value && subStudent) { subStudent.value = previewStudent.value; loadSubs(); } });
+  bankResults.addEventListener('click', async e=>{ const b=e.target.closest('[data-attach]'); if(!b) return;
+    const r=await fetch(`${apiBase}/course-class-attendances/${attendanceId}/exercises`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':token,'X-User-Id':currentUserId,Accept:'application/json'},body:JSON.stringify({class_exercise_id:Number(b.dataset.attach),user_id:currentUserId})});
+    if(r.ok){ loadAttached(); searchBank(); if (previewStudent.value) loadPreview(previewStudent.value); } else alert((await r.json().catch(()=>null))?.message||'Erro'); });
+  attachedList.addEventListener('click', async e=>{ const det=e.target.closest('[data-detach]'); const up=e.target.closest('[data-up]'); const dn=e.target.closest('[data-down]');
+    if(det){ if(!confirm('Desanexar?')) return; await fetch(`${apiBase}/course-class-attendances/${attendanceId}/exercises/${det.dataset.detach}`,{method:'DELETE',credentials:'same-origin',headers:{'X-CSRF-TOKEN':token,'X-User-Id':currentUserId,Accept:'application/json'}}); loadAttached(); if (previewStudent.value) loadPreview(previewStudent.value); }
+    if(up||dn){ const ids=attachedList._ids||[]; const id=Number((up||dn).dataset.up||(up||dn).dataset.down); const i=ids.indexOf(id); const j2=up?i-1:i+1; if(i<0||j2<0||j2>=ids.length) return; [ids[i],ids[j2]]=[ids[j2],ids[i]];
+      await fetch(`${apiBase}/course-class-attendances/${attendanceId}/exercises/reorder`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':token,'X-User-Id':currentUserId,Accept:'application/json'},body:JSON.stringify({ordered_ids:ids,user_id:currentUserId})}); loadAttached(); if (previewStudent.value) loadPreview(previewStudent.value); } });
+  subList.addEventListener('click', async e=>{ const b=e.target.closest('[data-save-grade]'); if(!b) return; const inp=subList.querySelector(`[data-grade="${b.dataset.saveGrade}"]`);
+    const r=await fetch(`${apiBase}/exercise-submissions/${b.dataset.saveGrade}/grade`,{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':token,'X-User-Id':currentUserId,Accept:'application/json'},body:JSON.stringify({score:inp.value===''?null:Number(inp.value),user_id:currentUserId})});
+    if(r.ok) { loadSubs(); if (previewStudent.value) loadPreview(previewStudent.value); } else alert('Erro ao salvar nota'); }); }
 </script>
 @endsection

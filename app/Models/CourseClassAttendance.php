@@ -30,4 +30,40 @@ class CourseClassAttendance extends Model
     {
         return $this->hasMany(CourseClassAttendanceRecord::class, 'course_class_attendance_id');
     }
+
+    public function attendanceExercises()
+    {
+        return $this->hasMany(CourseClassAttendanceExercise::class, 'course_class_attendance_id')->orderBy('position')->orderBy('id');
+    }
+
+    public function exercises()
+    {
+        return $this->belongsToMany(
+            ClassExercise::class,
+            'attendance_exercises',
+            'course_class_attendance_id',
+            'class_exercise_id'
+        )->withPivot(['id', 'position'])->withTimestamps()->orderByPivot('position');
+    }
+
+    public function exerciseSubmissions()
+    {
+        return $this->hasMany(ClassExerciseSubmission::class, 'course_class_attendance_id');
+    }
+
+    /**
+     * Exercises inherited from the parent course (apply to every
+     * class/attendance of this course). Ordered by course position.
+     */
+    public function courseExerciseLinks()
+    {
+        $courseId = $this->courseClass?->course_id
+            ?? $this->courseClass()->value('course_id');
+
+        if (! $courseId) {
+            return CourseExercise::whereRaw('1 = 0');
+        }
+
+        return CourseExercise::where('course_id', $courseId)->orderBy('position')->orderBy('id');
+    }
 }

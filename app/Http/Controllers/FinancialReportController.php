@@ -298,6 +298,31 @@ class FinancialReportController extends Controller
         }
         unset($row);
 
+        // Separate, informational estimate of interest on outstanding instructor pay.
+        // It is intentionally kept out of all existing financial totals.
+        $interestAsOf = now()->startOfDay();
+        $interestComparison = collect($monthComparison)
+            ->filter(fn (array $row) => $row['key'] >= $rangeStart->format('Y-m') && $row['key'] <= $rangeEnd->format('Y-m'))
+            ->map(function (array $row) use ($interestAsOf) {
+                $dueDate = Carbon::createFromFormat('Y-m', $row['key'])->startOfMonth()->addMonth()->day(7);
+                $daysLate = $row['instructor_pending'] > 0 && $dueDate->lt($interestAsOf)
+                    ? $dueDate->diffInDays($interestAsOf)
+                    : 0;
+                $interest = round($row['instructor_pending'] * 0.01 * ($daysLate / 30), 2);
+
+                return array_merge($row, [
+                    'days_late' => $daysLate,
+                    'months_late' => $daysLate / 30,
+                    'estimated_interest' => $interest,
+                    'updated_total' => round($row['instructor_pending'] + $interest, 2),
+                ]);
+            })
+            ->values();
+
+        $interestPrincipalTotal = round($interestComparison->sum('instructor_pending'), 2);
+        $interestTotal = round($interestComparison->sum('estimated_interest'), 2);
+        $interestUpdatedTotal = round($interestPrincipalTotal + $interestTotal, 2);
+
         $monthlyLabels = [];
         $monthlyBillingValues = [];
         $monthlyInstructorValues = [];
@@ -617,6 +642,11 @@ class FinancialReportController extends Controller
             'rangeBillingValues' => $rangeBillingValues,
             'rangeInstructorValues' => $rangeInstructorValues,
             'monthComparison' => $monthComparison,
+            'interestComparison' => $interestComparison,
+            'interestAsOf' => $interestAsOf,
+            'interestPrincipalTotal' => $interestPrincipalTotal,
+            'interestTotal' => $interestTotal,
+            'interestUpdatedTotal' => $interestUpdatedTotal,
             'dailyCompareMonths' => $dailyCompareMonths,
             'dailyCompareMaxDays' => $dailyCompareMaxDays,
             'billingCanceled' => $billingCanceled,

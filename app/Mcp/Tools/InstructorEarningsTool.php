@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Models\CourseClassAttendance;
 use App\Models\Instructor;
+use App\Models\InstructorPayment;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Carbon;
@@ -15,7 +16,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Calculates instructor earnings for a month (YYYY-MM) from attendances x contract rate. Requires admin. Same logic as financial reports.')]
+#[Description('Calculates instructor earnings for a month (YYYY-MM) from attendances x contract rate, AND compares against recorded payments. IMPORTANT: "earnings" is what was worked, "paid_amount" is what was actually paid (InstructorPayment). "pending" = earnings - paid. Never claim someone was fully paid unless pending <= 0 AND a payment record exists. Always report earned, paid, pending and payment status.')]
 #[IsReadOnly]
 #[IsIdempotent]
 class InstructorEarningsTool extends Tool
@@ -56,6 +57,11 @@ class InstructorEarningsTool extends Tool
         $grouped = $attendances->groupBy(fn ($a) => $a->courseClass?->instructor_id ?? 0);
         $rows = [];
 
+        // Recorded payments for the month, keyed by instructor.
+        $payments = InstructorPayment::whereBetween('reference_month', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->get()
+            ->keyBy('instructor_id');
+
         foreach ($grouped as $instructorId => $items) {
             $instructor = Instructor::find($instructorId);
 
@@ -83,12 +89,15 @@ class InstructorEarningsTool extends Tool
                 });
 
                 $cEarnings = 0.0;
+                $contractNote = null;
                 if ($contract) {
                     if ($contract->payment_type === 'hourly') {
                         $cEarnings = $cHours * (float) $contract->hourly_rate;
                     } elseif ($contract->payment_type === 'monthly_fixed' && $cSessions > 0) {
                         $cEarnings = (float) $contract->monthly_amount;
                     }
+                } else {
+                    $contractNote = 'NO active contract for this course/month: these hours earn R$ 0. Flag to admin.';
                 }
                 $earnings += $cEarnings;
                 $breakdown[] = [
@@ -97,11 +106,27 @@ class InstructorEarningsTool extends Tool
                     'hours' => $cHours,
                     'sessions' => $cSessions,
                     'payment_type' => $contract?->payment_type,
+                    'contract_id' => $contract?->id,
                     'rate' => $contract?->payment_type === 'hourly'
                         ? (float) $contract->hourly_rate
                         : (float) $contract?->monthly_amount,
                     'earnings' => round($cEarnings, 2),
+                    'warning' => $contractNote,
                 ];
+            }
+
+            $payment = $payments->get($instructorId);
+            $paidAmount = $payment ? (float) $payment->amount : 0.0;
+            $pending = round($earnings - $paidAmount, 2);
+            $isPaid = $payment && $payment->paid_at !== null;
+            if (! $payment) {
+                $status = 'no_payment_record';
+            } elseif ($isPaid && $pending <= 0.005) {
+                $status = 'paid_in_full';
+            } elseif ($isPaid) {
+                $status = 'paid_partial'; // a payment was posted but less than earned
+            } else {
+                $status = 'recorded_unpaid'; // amount recorded but paid_at is null
             }
 
             $rows[] = [
@@ -109,14 +134,25 @@ class InstructorEarningsTool extends Tool
                 'instructor' => $instructor?->full_name,
                 'hours' => $hours,
                 'sessions' => $sessions,
-                'earnings' => round($earnings, 2),
+                'earned' => round($earnings, 2),
+                'earnings' => round($earnings, 2), // alias for backwards compat
+                'paid_amount' => round($paidAmount, 2),
+                'pending' => $pending,
+                'payment_status' => $status,
+                'paid_at' => $payment?->paid_at?->toDateTimeString(),
                 'by_course' => $breakdown,
             ];
         }
 
+        $totalEarned = round(array_sum(array_column($rows, 'earned')), 2);
+        $totalPaid = round(array_sum(array_column($rows, 'paid_amount')), 2);
+
         return Response::structured([
             'month' => $validated['month'],
-            'total_earnings' => round(array_sum(array_column($rows, 'earnings')), 2),
+            'total_earned' => $totalEarned,
+            'total_earnings' => $totalEarned, // alias for backwards compat
+            'total_paid' => $totalPaid,
+            'total_pending' => round($totalEarned - $totalPaid, 2),
             'rows' => $rows,
         ]);
     }

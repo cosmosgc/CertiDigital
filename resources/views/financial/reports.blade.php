@@ -650,6 +650,71 @@
                 </div>
             </section>
 
+            @if ($instructorOnly)
+            {{-- ====== Separate estimated interest on outstanding instructor pay ====== --}}
+            <section class="rounded-3xl border border-amber-200 bg-amber-50/50 p-5 shadow-sm">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900">{{ __('Estimativa de juros sobre valores a faltar') }}</h3>
+                        <p class="mt-0.5 text-xs text-slate-500">{{ __('Cálculo separado; não altera os totais financeiros acima.') }}</p>
+                    </div>
+                    <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800">
+                        {{ __('Até :date', ['date' => $interestAsOf->format('d/m/Y')]) }}
+                    </span>
+                </div>
+                <div class="mt-3 overflow-x-auto rounded-xl border border-amber-200 bg-white">
+                    <table class="min-w-[980px] divide-y divide-slate-200 text-sm">
+                        <thead>
+                            <tr class="bg-slate-100">
+                                <th class="px-4 py-2.5 text-left font-semibold text-slate-700">{{ __('Mês de Referência') }}</th>
+                                <th class="px-4 py-2.5 text-right font-semibold text-slate-700">{{ __('A Receber') }}</th>
+                                <th class="px-4 py-2.5 text-right font-semibold text-slate-700">{{ __('Valor Pago') }}</th>
+                                <th class="px-4 py-2.5 text-right font-semibold text-slate-700">{{ __('A Faltar (Principal)') }}</th>
+                                <th class="px-4 py-2.5 text-right font-semibold text-slate-700">{{ __('Atraso Estimado (até :date)', ['date' => $interestAsOf->format('d/m')]) }}</th>
+                                <th class="px-4 py-2.5 text-right font-semibold text-slate-700">{{ __('Juros Estimados (1% a.m.)') }}</th>
+                                <th class="px-4 py-2.5 text-right font-semibold text-slate-700">{{ __('Total Atualizado') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            @forelse ($interestComparison as $interestRow)
+                                <tr class="hover:bg-amber-50/40">
+                                    <td class="px-4 py-2.5 font-medium text-slate-800">{{ $interestRow['full_label'] }}</td>
+                                    <td class="px-4 py-2.5 text-right tabular-nums text-violet-700">R$ {{ number_format($interestRow['instructor_total'], 2, ',', '.') }}</td>
+                                    <td class="px-4 py-2.5 text-right tabular-nums text-emerald-700">R$ {{ number_format($interestRow['instructor_paid'], 2, ',', '.') }}</td>
+                                    <td class="px-4 py-2.5 text-right tabular-nums text-amber-700">R$ {{ number_format($interestRow['instructor_pending'], 2, ',', '.') }}</td>
+                                    <td class="px-4 py-2.5 text-right tabular-nums text-slate-600">
+                                        @if ($interestRow['days_late'] > 0)
+                                            ~{{ $interestRow['days_late'] }} {{ __('dias') }} (~{{ number_format($interestRow['months_late'], 2, ',', '.') }} {{ __('meses') }})
+                                        @else
+                                            {{ __('Em dia') }}
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-2.5 text-right tabular-nums text-amber-700">R$ {{ number_format($interestRow['estimated_interest'], 2, ',', '.') }}</td>
+                                    <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-slate-900">R$ {{ number_format($interestRow['updated_total'], 2, ',', '.') }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-slate-400">{{ __('Sem dados para estimar juros neste período.') }}</td></tr>
+                            @endforelse
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-amber-50 font-semibold">
+                                <td class="px-4 py-2.5 text-slate-800">{{ __('Total Geral') }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-violet-700">R$ {{ number_format($interestComparison->sum('instructor_total'), 2, ',', '.') }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-emerald-700">R$ {{ number_format($interestComparison->sum('instructor_paid'), 2, ',', '.') }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-amber-700">R$ {{ number_format($interestPrincipalTotal, 2, ',', '.') }}</td>
+                                <td class="px-4 py-2.5 text-right text-slate-400">—</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-amber-700">R$ {{ number_format($interestTotal, 2, ',', '.') }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-slate-900">R$ {{ number_format($interestUpdatedTotal, 2, ',', '.') }}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <p class="mt-3 text-xs leading-relaxed text-slate-500">
+                    {{ __('Estimativa simples de 1% ao mês, proporcional aos dias (mês de 30 dias), considerando vencimento no dia 7 do mês seguinte. Não inclui correção monetária (IPCA-E/SELIC) e não altera os valores dos totais principais.') }}
+                </p>
+            </section>
+            @endif
+
             {{-- ====== Charts Row ====== --}}
             <div class="grid gap-4 {{ $instructorOnly ? 'md:grid-cols-2' : 'md:grid-cols-3' }}">
                 @if (!$instructorOnly)

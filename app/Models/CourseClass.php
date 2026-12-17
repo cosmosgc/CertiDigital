@@ -31,6 +31,11 @@ class CourseClass extends Model
         return $this->hasMany(CourseEnrollment::class);
     }
 
+    public function requests()
+    {
+        return $this->hasMany(CourseClassRequest::class);
+    }
+
     public function students()
     {
         return $this->belongsToMany(Student::class, 'course_enrollments')

@@ -19,6 +19,7 @@
                         <th class="p-2">{{ __('Título') }}</th>
                         <th class="p-2">{{ __('Carga horária') }}</th>
                         <th class="p-2">{{ __('Modalidade') }}</th>
+                        <th class="p-2">{{ __('Exercícios') }}</th>
                         <th class="p-2">{{ __('Ações') }}</th>
                     </tr>
                 </thead>
@@ -147,8 +148,10 @@ function renderCourses(list) {
             <td class="p-3">
                 <span class="modality-badge ${modality.className}">${modality.label}</span>
             </td>
+            <td class="p-3">${s.course_exercises_count ?? ''}</td>
             <td class="p-3">
                 <div class="flex flex-wrap gap-2">
+                    <a href="{{ url('/courses') }}/${s.id}" class="rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-sky-500">{{ __('Ver') }}</a>
                     <button class="editBtn rounded-lg bg-yellow-400 px-3 py-1.5 text-sm font-medium text-yellow-950 transition hover:bg-yellow-300" data-id="${s.id}">{{ __('Editar') }}</button>
                     <button class="deleteBtn rounded-lg bg-red-500 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-red-600" data-id="${s.id}">{{ __('Excluir') }}</button>
                 </div>
